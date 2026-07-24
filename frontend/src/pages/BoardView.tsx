@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd'
+import { useTheme } from '../theme'
 import { boardsApi, columnsApi, cardsApi, aiApi, Board, Column, Card } from '../api/endpoints'
 
 interface ChatMsg {
@@ -9,6 +10,7 @@ interface ChatMsg {
 }
 
 export function BoardView() {
+  const { colors } = useTheme()
   const { id } = useParams<{ id: string }>();
   const boardId = Number(id);
   const [board, setBoard] = useState<Board | null>(null);
@@ -153,10 +155,10 @@ export function BoardView() {
           <input
             defaultValue={board?.title}
             onBlur={e => board && boardsApi.update(boardId, { title: e.target.value })}
-            style={{ fontSize: 20, fontWeight: 500, border: 'none', background: 'transparent', outline: 'none', padding: '4px 8px' }}
+            style={{ fontSize: 20, fontWeight: 500, border: 'none', background: 'transparent', outline: 'none', padding: '4px 8px', color: colors.textPrimary }}
           />
         </div>
-        <button onClick={() => setAiOpen(!aiOpen)} style={smallBtn}>
+        <button onClick={() => setAiOpen(!aiOpen)} style={{ ...smallBtn, background: colors.accent }}>
           {aiOpen ? 'Close AI' : 'AI Assistant'}
         </button>
       </div>
@@ -167,45 +169,45 @@ export function BoardView() {
           value={newColTitle}
           onChange={e => setNewColTitle(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && createColumn()}
-          style={{ flex: 1, padding: '8px 12px', border: '1px solid #ddd', borderRadius: 4, fontSize: 14 }}
+          style={{ flex: 1, padding: '8px 12px', border: `1px solid ${colors.border}`, borderRadius: 4, fontSize: 14, background: colors.bgInput, color: colors.textPrimary }}
         />
-        <button onClick={createColumn} style={smallBtn}>+ Add Column</button>
+        <button onClick={createColumn} style={{ ...smallBtn, background: colors.accent }}>+ Add Column</button>
       </div>
 
       <div style={{ display: 'flex', gap: 0 }}>
         {aiOpen && (
-          <div style={{ width: 340, marginRight: 16, background: '#fff', borderRadius: 6, border: '1px solid #eee', display: 'flex', flexDirection: 'column', alignSelf: 'stretch', maxHeight: '80vh' }}>
-            <div style={{ padding: '12px 16px', borderBottom: '1px solid #eee' }}>
+          <div style={{ width: 340, marginRight: 16, background: colors.bgCard, borderRadius: 6, border: `1px solid ${colors.borderLight}`, display: 'flex', flexDirection: 'column', alignSelf: 'stretch', maxHeight: '80vh' }}>
+            <div style={{ padding: '12px 16px', borderBottom: `1px solid ${colors.borderLight}` }}>
               <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 500 }}>AI Chat</h3>
-              <input placeholder="API Base URL" value={aiConfig.api_base} onChange={e => setAiConfig(p => ({ ...p, api_base: e.target.value }))} style={{ ...aiInput, marginBottom: 4, fontSize: 12 }} />
-              <input placeholder="API Key" value={aiConfig.api_key} onChange={e => setAiConfig(p => ({ ...p, api_key: e.target.value }))} style={{ ...aiInput, marginBottom: 4, fontSize: 12 }} />
-              <input placeholder="Model (e.g. gpt-4o-mini)" value={aiConfig.model} onChange={e => setAiConfig(p => ({ ...p, model: e.target.value }))} style={{ ...aiInput, fontSize: 12 }} />
+              <input placeholder="API Base URL" value={aiConfig.api_base} onChange={e => setAiConfig(p => ({ ...p, api_base: e.target.value }))} style={{ ...aiInput, marginBottom: 4, fontSize: 12, background: colors.bgInput, color: colors.textPrimary, borderColor: colors.border }} />
+              <input placeholder="API Key" value={aiConfig.api_key} onChange={e => setAiConfig(p => ({ ...p, api_key: e.target.value }))} style={{ ...aiInput, marginBottom: 4, fontSize: 12, background: colors.bgInput, color: colors.textPrimary, borderColor: colors.border }} />
+              <input placeholder="Model (e.g. gpt-4o-mini)" value={aiConfig.model} onChange={e => setAiConfig(p => ({ ...p, model: e.target.value }))} style={{ ...aiInput, fontSize: 12, background: colors.bgInput, color: colors.textPrimary, borderColor: colors.border }} />
             </div>
             <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {chatHistory.length === 0 && <p style={{ color: '#999', fontSize: 13, textAlign: 'center', marginTop: 40 }}>Ask AI about your board</p>}
+              {chatHistory.length === 0 && <p style={{ color: colors.textMuted, fontSize: 13, textAlign: 'center', marginTop: 40 }}>Ask AI about your board</p>}
               {chatHistory.map((msg, i) => (
                 <div key={i} style={{ alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%' }}>
-                  <div style={{ fontSize: 11, color: '#888', marginBottom: 2 }}>{msg.role === 'user' ? 'You' : 'AI'}</div>
-                  <div style={{ background: msg.role === 'user' ? '#1976d2' : '#f0f0f0', color: msg.role === 'user' ? '#fff' : '#333', borderRadius: 10, padding: '8px 12px', fontSize: 13, whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>{msg.content}</div>
+                  <div style={{ fontSize: 11, color: colors.textMuted, marginBottom: 2 }}>{msg.role === 'user' ? 'You' : 'AI'}</div>
+                  <div style={{ background: msg.role === 'user' ? colors.accent : colors.bgHover, color: msg.role === 'user' ? '#fff' : colors.textPrimary, borderRadius: 10, padding: '8px 12px', fontSize: 13, whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>{msg.content}</div>
                 </div>
               ))}
               {aiLoading && (
                 <div style={{ alignSelf: 'flex-start' }}>
-                  <div style={{ fontSize: 11, color: '#888', marginBottom: 2 }}>AI</div>
-                  <div style={{ background: '#f0f0f0', borderRadius: 10, padding: '8px 12px', fontSize: 13, color: '#999' }}>Thinking...</div>
+                  <div style={{ fontSize: 11, color: colors.textMuted, marginBottom: 2 }}>AI</div>
+                  <div style={{ background: colors.bgHover, borderRadius: 10, padding: '8px 12px', fontSize: 13, color: colors.textMuted }}>Thinking...</div>
                 </div>
               )}
               <div ref={chatEndRef} />
             </div>
-            <div style={{ padding: '8px 12px', borderTop: '1px solid #eee', display: 'flex', gap: 6 }}>
+            <div style={{ padding: '8px 12px', borderTop: `1px solid ${colors.borderLight}`, display: 'flex', gap: 6 }}>
               <input
                 placeholder="Type a message..."
                 value={chatInput}
                 onChange={e => setChatInput(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && !e.shiftKey && sendChatMessage()}
-                style={{ flex: 1, padding: '8px 10px', border: '1px solid #ddd', borderRadius: 4, fontSize: 13, outline: 'none' }}
+                style={{ flex: 1, padding: '8px 10px', border: `1px solid ${colors.border}`, borderRadius: 4, fontSize: 13, outline: 'none', background: colors.bgInput, color: colors.textPrimary }}
               />
-              <button onClick={sendChatMessage} disabled={aiLoading} style={{ ...smallBtn, padding: '8px 12px' }}>Send</button>
+              <button onClick={sendChatMessage} disabled={aiLoading} style={{ ...smallBtn, padding: '8px 12px', background: colors.accent }}>Send</button>
             </div>
           </div>
         )}
@@ -224,7 +226,7 @@ export function BoardView() {
                           ...provided.draggableProps.style,
                           minWidth: 260,
                           maxWidth: 300,
-                          background: '#ebecf0',
+                          background: colors.bgTertiary,
                           borderRadius: 6,
                           padding: 8,
                           display: 'flex',
@@ -235,9 +237,9 @@ export function BoardView() {
                           <input
                             defaultValue={col.title}
                             onBlur={e => updateColumnTitle(col.id, e.target.value)}
-                            style={{ fontWeight: 600, fontSize: 14, border: 'none', background: 'transparent', outline: 'none', padding: 0, width: '70%' }}
+                            style={{ fontWeight: 600, fontSize: 14, border: 'none', background: 'transparent', outline: 'none', padding: 0, width: '70%', color: colors.textPrimary }}
                           />
-                          <button onClick={() => deleteColumn(col.id)} style={{ ...iconBtn, color: '#e53935' }}>×</button>
+                          <button onClick={() => deleteColumn(col.id)} style={{ ...iconBtn, color: colors.danger }}>×</button>
                         </div>
 
                         <Droppable droppableId={String(col.id)} type="card">
@@ -253,18 +255,18 @@ export function BoardView() {
                                       onClick={() => setEditingCard({ id: card.id, title: card.title, description: card.description })}
                                       style={{
                                         ...provided.draggableProps.style,
-                                        background: '#fff',
+                                        background: colors.bgCard,
                                         borderRadius: 4,
                                         padding: '10px 12px',
                                         marginBottom: 6,
-                                        boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
+                                        boxShadow: `0 1px 2px ${colors.shadow}`,
                                         cursor: 'pointer',
                                         fontSize: 14,
                                       }}
                                     >
                                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                                         <span>{card.title}</span>
-                                        <button onClick={e => { e.stopPropagation(); deleteCard(col.id, card.id); }} style={{ ...iconBtn, color: '#999', fontSize: 16 }}>×</button>
+                                        <button onClick={e => { e.stopPropagation(); deleteCard(col.id, card.id); }} style={{ ...iconBtn, color: colors.textMuted, fontSize: 16 }}>×</button>
                                       </div>
                                     </div>
                                   )}
@@ -281,7 +283,7 @@ export function BoardView() {
                             value={newCardTitle[col.id] || ''}
                             onChange={e => setNewCardTitle(prev => ({ ...prev, [col.id]: e.target.value }))}
                             onKeyDown={e => e.key === 'Enter' && createCard(col.id)}
-                            style={{ width: '100%', padding: '6px 8px', border: 'none', borderRadius: 3, fontSize: 13, outline: 'none', background: '#fff' }}
+                            style={{ width: '100%', padding: '6px 8px', border: 'none', borderRadius: 3, fontSize: 13, outline: 'none', background: colors.bgCard, color: colors.textPrimary }}
                           />
                         </div>
                       </div>
@@ -297,21 +299,21 @@ export function BoardView() {
 
       {editingCard && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }} onClick={() => setEditingCard(null)}>
-          <div style={{ background: '#fff', borderRadius: 8, padding: 24, width: 400, maxWidth: '90%' }} onClick={e => e.stopPropagation()}>
+          <div style={{ background: colors.bgCard, borderRadius: 8, padding: 24, width: 400, maxWidth: '90%' }} onClick={e => e.stopPropagation()}>
             <input
               value={editingCard.title}
               onChange={e => setEditingCard(p => p ? { ...p, title: e.target.value } : null)}
-              style={{ width: '100%', padding: '8px 12px', border: '1px solid #ddd', borderRadius: 4, fontSize: 16, marginBottom: 12, boxSizing: 'border-box' }}
+              style={{ width: '100%', padding: '8px 12px', border: `1px solid ${colors.border}`, borderRadius: 4, fontSize: 16, marginBottom: 12, boxSizing: 'border-box', background: colors.bgInput, color: colors.textPrimary }}
             />
             <textarea
               value={editingCard.description}
               onChange={e => setEditingCard(p => p ? { ...p, description: e.target.value } : null)}
               rows={4}
               placeholder="Description"
-              style={{ width: '100%', padding: '8px 12px', border: '1px solid #ddd', borderRadius: 4, fontSize: 14, resize: 'vertical', marginBottom: 12, boxSizing: 'border-box' }}
+              style={{ width: '100%', padding: '8px 12px', border: `1px solid ${colors.border}`, borderRadius: 4, fontSize: 14, resize: 'vertical', marginBottom: 12, boxSizing: 'border-box', background: colors.bgInput, color: colors.textPrimary }}
             />
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button onClick={() => setEditingCard(null)} style={{ ...smallBtn, background: '#f5f5f5', color: '#333' }}>Cancel</button>
+              <button onClick={() => setEditingCard(null)} style={{ ...smallBtn, background: colors.bgTertiary, color: colors.textPrimary }}>Cancel</button>
               <button onClick={async () => {
                 if (!editingCard) return;
                 const colId = Object.entries(cards).find(([, list]) => list.some(c => c.id === editingCard.id))?.[0];
@@ -319,7 +321,7 @@ export function BoardView() {
                   await updateCard(Number(colId), editingCard.id, { title: editingCard.title, description: editingCard.description });
                 }
                 setEditingCard(null);
-              }} style={smallBtn}>Save</button>
+              }} style={{ ...smallBtn, background: colors.accent }}>Save</button>
             </div>
           </div>
         </div>
@@ -329,7 +331,6 @@ export function BoardView() {
 }
 
 const smallBtn: React.CSSProperties = {
-  background: '#1976d2',
   color: '#fff',
   border: 'none',
   borderRadius: 4,
@@ -351,7 +352,7 @@ const aiInput: React.CSSProperties = {
   display: 'block',
   width: '100%',
   padding: '8px 10px',
-  border: '1px solid #ddd',
+  border: '1px solid',
   borderRadius: 4,
   fontSize: 13,
   boxSizing: 'border-box',
