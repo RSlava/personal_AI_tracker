@@ -27,7 +27,7 @@ export function Login() {
   }
 
   return (
-    <div style={{ maxWidth: 400, margin: '60px auto', padding: 24, background: '#fff', borderRadius: 8, border: '1px solid #eee' }}>
+    <div style={{ maxWidth: 400, margin: '60px auto', padding: 24, background: 'var(--bg-card)', borderRadius: 8, border: '1px solid var(--border-light)', color: 'var(--text)' }}>
       <h2 style={{ margin: '0 0 20px', fontWeight: 500, fontSize: 20 }}>{isRegister ? 'Register' : 'Login'}</h2>
       <form onSubmit={handleSubmit}>
         <input
@@ -55,12 +55,12 @@ export function Login() {
           style={inputStyle}
           required
         />
-        {error && <p style={{ color: '#e53935', fontSize: 13, marginBottom: 12 }}>{error}</p>}
+        {error && <p style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
         <button type="submit" style={btnStyle}>{isRegister ? 'Register' : 'Login'}</button>
       </form>
-      <p style={{ marginTop: 16, fontSize: 13, textAlign: 'center', color: '#666' }}>
+      <p style={{ marginTop: 16, fontSize: 13, textAlign: 'center', color: 'var(--text-muted)' }}>
         {isRegister ? 'Already have an account?' : "Don't have an account?"}{' '}
-        <button onClick={() => setIsRegister(!isRegister)} style={{ background: 'none', border: 'none', color: '#1976d2', cursor: 'pointer', fontSize: 13, textDecoration: 'underline' }}>
+        <button onClick={() => setIsRegister(!isRegister)} style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', fontSize: 13, textDecoration: 'underline' }}>
           {isRegister ? 'Login' : 'Register'}
         </button>
       </p>
@@ -70,10 +70,11 @@ export function Login() {
 
 const inputStyle: React.CSSProperties = {
   display: 'block', width: '100%', padding: '10px 12px', marginBottom: 12,
-  border: '1px solid #ddd', borderRadius: 4, fontSize: 14, boxSizing: 'border-box',
+  border: '1px solid var(--border)', borderRadius: 4, fontSize: 14, boxSizing: 'border-box',
+  background: 'var(--bg-input)', color: 'var(--text)',
 }
 
 const btnStyle: React.CSSProperties = {
-  width: '100%', background: '#1976d2', color: '#fff', border: 'none',
+  width: '100%', background: 'var(--primary)', color: 'var(--primary-text)', border: 'none',
   borderRadius: 4, padding: '10px 20px', cursor: 'pointer', fontSize: 14,
 }

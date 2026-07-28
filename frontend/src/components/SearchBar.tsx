@@ -20,7 +20,7 @@ export function SearchBar({ onSearch, placeholder = 'Search cards...' }: SearchB
       placeholder={placeholder}
       value={value}
       onChange={e => setValue(e.target.value)}
-      style={{ flex: 1, padding: '8px 12px', border: '1px solid #ddd', borderRadius: 4, fontSize: 14 }}
+      style={{ flex: 1, padding: '8px 12px', border: '1px solid var(--border)', borderRadius: 4, fontSize: 14, background: 'var(--bg-input)', color: 'var(--text)' }}
     />
   )
 }

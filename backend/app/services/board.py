@@ -45,14 +45,6 @@ class BoardService:
         return list(result.scalars().all())
 
     @staticmethod
-    async def update(db: AsyncSession, board: Board, data: BoardUpdate) -> Board:
-        if data.title is not None:
-            board.title = data.title
-        await db.commit()
-        await db.refresh(board)
-        return board
-
-    @staticmethod
     async def delete(db: AsyncSession, board: Board):
         await db.delete(board)
         await db.commit()

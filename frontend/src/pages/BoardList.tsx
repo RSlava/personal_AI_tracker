@@ -45,14 +45,14 @@ export function BoardList() {
           value={title}
           onChange={e => setTitle(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && createBoard()}
-          style={{ flex: 1, padding: '10px 12px', border: '1px solid #ddd', borderRadius: 4, fontSize: 14 }}
+          style={{ flex: 1, padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 4, fontSize: 14, background: 'var(--bg-input)', color: 'var(--text)' }}
         />
         <button onClick={createBoard} style={btnStyle}>Create Board</button>
       </div>
 
-      {error && <p style={{ color: 'red', fontSize: 13, marginBottom: 12 }}>{error}</p>}
+      {error && <p style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 12 }}>{error}</p>}
 
-      {boards.length === 0 && !error && <p style={{ color: '#888' }}>No boards yet. Create one above.</p>}
+      {boards.length === 0 && !error && <p style={{ color: 'var(--text-muted)' }}>No boards yet. Create one above.</p>}
 
       {boards.map(board => (
         <div
@@ -60,21 +60,22 @@ export function BoardList() {
           onClick={() => navigate(`/board/${board.id}`)}
           style={{
             padding: '16px 20px',
-            background: '#fff',
+            background: 'var(--bg-card)',
             borderRadius: 6,
             marginBottom: 8,
             cursor: 'pointer',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            border: '1px solid #eee',
+            border: '1px solid var(--border-light)',
+            color: 'var(--text)',
           }}
         >
           <div>
             <span style={{ fontSize: 16 }}>{board.title}</span>
             {board.description && <p style={{ margin: '4px 0 0', fontSize: 12, color: '#888' }}>{board.description}</p>}
           </div>
-          <button onClick={e => setDeleteId(board.id)} style={{ ...smallBtn, color: '#e53935' }}>Delete</button>
+          <button onClick={e => { e.stopPropagation(); setDeleteId(board.id); }} style={{ ...smallBtn, color: 'var(--danger)' }}>Delete</button>
         </div>
       ))}
 
@@ -90,8 +91,8 @@ export function BoardList() {
 }
 
 const btnStyle: React.CSSProperties = {
-  background: '#1976d2',
-  color: '#fff',
+  background: 'var(--primary)',
+  color: 'var(--primary-text)',
   border: 'none',
   borderRadius: 4,
   padding: '10px 20px',
