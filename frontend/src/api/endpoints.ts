@@ -77,7 +77,13 @@ export const cardsApi = {
     api.delete(`/boards/${boardId}/columns/${columnId}/cards/${cardId}`),
 };
 
+export interface AIActionOut {
+  action_type: string;
+  description: string;
+  result: string;
+}
+
 export const aiApi = {
   suggest: (boardId: number, data: { prompt: string; api_base: string; api_key: string; model: string }) =>
-    api.post<{ reply: string }>(`/boards/${boardId}/ai/suggest`, data),
+    api.post<{ reply: string; actions: AIActionOut[] }>(`/boards/${boardId}/ai/suggest`, data),
 };

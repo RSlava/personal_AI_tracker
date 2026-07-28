@@ -9,6 +9,7 @@ import { SearchBar } from '../components/SearchBar'
 interface ChatMsg {
   role: 'user' | 'assistant';
   content: string;
+  actions?: { action_type: string; description: string; result: string }[];
 }
 
 export function BoardView() {
@@ -166,8 +167,9 @@ export function BoardView() {
     setAiLoading(true);
     try {
       const res = await aiApi.suggest(boardId, { ...aiConfig, prompt: userMsg.content });
-      const reply: ChatMsg = { role: 'assistant', content: res.data.reply };
+      const reply: ChatMsg = { role: 'assistant', content: res.data.reply, actions: res.data.actions };
       setChatHistory(prev => [...prev, reply]);
+      if (res.data.actions?.length) loadBoard();
     } catch (err: any) {
       setChatHistory(prev => [...prev, { role: 'assistant', content: 'Error: ' + (err.response?.data?.detail || err.message) }]);
     }
@@ -218,7 +220,18 @@ export function BoardView() {
               {chatHistory.map((msg, i) => (
                 <div key={i} style={{ alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%' }}>
                   <div style={{ fontSize: 11, color: '#888', marginBottom: 2 }}>{msg.role === 'user' ? 'You' : 'AI'}</div>
-                  <div style={{ background: msg.role === 'user' ? '#1976d2' : '#f0f0f0', color: msg.role === 'user' ? '#fff' : '#333', borderRadius: 10, padding: '8px 12px', fontSize: 13, whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>{msg.content}</div>
+                  <div style={{ background: msg.role === 'user' ? '#1976d2' : '#f0f0f0', color: msg.role === 'user' ? '#fff' : '#333', borderRadius: 10, padding: '8px 12px', fontSize: 13, whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>
+                    {msg.content}
+                    {msg.actions && msg.actions.length > 0 && (
+                      <div style={{ marginTop: 8, borderTop: '1px solid rgba(0,0,0,0.1)', paddingTop: 6 }}>
+                        {msg.actions.map((a, j) => (
+                          <div key={j} style={{ fontSize: 12, color: a.result === 'success' ? '#2e7d32' : '#e53935', marginBottom: 2 }}>
+                            {a.result === 'success' ? '✓' : '✗'} {a.description}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))}
               {aiLoading && (
