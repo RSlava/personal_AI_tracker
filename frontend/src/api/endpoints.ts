@@ -3,6 +3,7 @@ import api from './client';
 export interface Board {
   id: number;
   title: string;
+  owner_id: number;
   created_at: string;
   updated_at: string;
 }
@@ -24,6 +25,26 @@ export interface Card {
   created_at: string;
   updated_at: string;
 }
+
+export interface UserOut {
+  id: number;
+  username: string;
+  email: string;
+  created_at: string;
+}
+
+export interface TokenOut {
+  access_token: string;
+  token_type: string;
+}
+
+export const authApi = {
+  register: (data: { username: string; email: string; password: string }) =>
+    api.post<UserOut>('/auth/register', data),
+  login: (data: { username: string; password: string }) =>
+    api.post<TokenOut>('/auth/login', data),
+  me: () => api.get<UserOut>('/auth/me'),
+};
 
 export const boardsApi = {
   list: () => api.get<Board[]>('/boards'),

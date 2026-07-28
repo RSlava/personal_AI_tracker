@@ -6,10 +6,9 @@ from app.schemas.board import BoardCreate, BoardUpdate
 
 
 class BoardService:
-
     @staticmethod
-    async def create(db: AsyncSession, data: BoardCreate) -> Board:
-        board = Board(title=data.title)
+    async def create(db: AsyncSession, data: BoardCreate, owner_id: int) -> Board:
+        board = Board(title=data.title, owner_id=owner_id)
         db.add(board)
         await db.commit()
         await db.refresh(board)
@@ -21,8 +20,12 @@ class BoardService:
         return result.scalar_one_or_none()
 
     @staticmethod
-    async def list_all(db: AsyncSession) -> List[Board]:
-        result = await db.execute(select(Board).order_by(Board.updated_at.desc()))
+    async def list_by_owner(db: AsyncSession, owner_id: int) -> List[Board]:
+        result = await db.execute(
+            select(Board)
+            .where(Board.owner_id == owner_id)
+            .order_by(Board.updated_at.desc())
+        )
         return list(result.scalars().all())
 
     @staticmethod
