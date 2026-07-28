@@ -5,6 +5,7 @@ from datetime import datetime
 
 class BoardCreate(BaseModel):
     title: str
+    description: Optional[str] = ""
 
     @field_validator("title")
     @classmethod
@@ -16,6 +17,7 @@ class BoardCreate(BaseModel):
 
 class BoardUpdate(BaseModel):
     title: Optional[str] = None
+    description: Optional[str] = None
 
     @field_validator("title")
     @classmethod
@@ -28,6 +30,7 @@ class BoardUpdate(BaseModel):
 class BoardOut(BaseModel):
     id: int
     title: str
+    description: str
     owner_id: int
     created_at: datetime
     updated_at: datetime

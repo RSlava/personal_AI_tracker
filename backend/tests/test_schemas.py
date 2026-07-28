@@ -61,6 +61,7 @@ class TestBoardOut:
             {
                 "id": 1,
                 "title": "Board",
+                "description": "",
                 "owner_id": 1,
                 "created_at": now,
                 "updated_at": now,
@@ -68,6 +69,7 @@ class TestBoardOut:
         )
         assert s.id == 1
         assert s.title == "Board"
+        assert s.description == ""
         assert s.owner_id == 1
         assert s.created_at == now
         assert s.updated_at == now

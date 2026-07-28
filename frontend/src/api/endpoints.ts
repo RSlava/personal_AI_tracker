@@ -3,6 +3,7 @@ import api from './client';
 export interface Board {
   id: number;
   title: string;
+  description: string;
   owner_id: number;
   created_at: string;
   updated_at: string;
@@ -21,6 +22,7 @@ export interface Card {
   column_id: number;
   title: string;
   description: string;
+  due_date: string | null;
   position: number;
   created_at: string;
   updated_at: string;

@@ -8,8 +8,20 @@ from app.schemas.board import BoardCreate, BoardUpdate
 class BoardService:
     @staticmethod
     async def create(db: AsyncSession, data: BoardCreate, owner_id: int) -> Board:
-        board = Board(title=data.title, owner_id=owner_id)
+        board = Board(
+            title=data.title, description=data.description or "", owner_id=owner_id
+        )
         db.add(board)
+        await db.commit()
+        await db.refresh(board)
+        return board
+
+    @staticmethod
+    async def update(db: AsyncSession, board: Board, data: BoardUpdate) -> Board:
+        if data.title is not None:
+            board.title = data.title
+        if data.description is not None:
+            board.description = data.description
         await db.commit()
         await db.refresh(board)
         return board

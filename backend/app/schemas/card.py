@@ -6,6 +6,7 @@ from datetime import datetime
 class CardCreate(BaseModel):
     title: str
     description: Optional[str] = ""
+    due_date: Optional[datetime] = None
     position: Optional[int] = None
 
     @field_validator("title")
@@ -26,6 +27,7 @@ class CardCreate(BaseModel):
 class CardUpdate(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
+    due_date: Optional[datetime] = None
     position: Optional[int] = None
     column_id: Optional[int] = None
 
@@ -49,6 +51,7 @@ class CardOut(BaseModel):
     column_id: int
     title: str
     description: str
+    due_date: Optional[datetime] = None
     position: int
     created_at: datetime
     updated_at: datetime
