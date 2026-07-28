@@ -21,10 +21,14 @@ async def create_board(
 
 @router.get("", response_model=List[BoardOut])
 async def list_boards(
+    limit: int = 50,
+    offset: int = 0,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return await BoardService.list_by_owner(db, current_user.id)
+    return await BoardService.list_by_owner(
+        db, current_user.id, limit=limit, offset=offset
+    )
 
 
 @router.get("/{board_id}", response_model=BoardOut)

@@ -32,11 +32,15 @@ class BoardService:
         return result.scalar_one_or_none()
 
     @staticmethod
-    async def list_by_owner(db: AsyncSession, owner_id: int) -> List[Board]:
+    async def list_by_owner(
+        db: AsyncSession, owner_id: int, limit: int = 50, offset: int = 0
+    ) -> List[Board]:
         result = await db.execute(
             select(Board)
             .where(Board.owner_id == owner_id)
             .order_by(Board.updated_at.desc())
+            .offset(offset)
+            .limit(limit)
         )
         return list(result.scalars().all())
 

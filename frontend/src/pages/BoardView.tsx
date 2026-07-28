@@ -4,6 +4,7 @@ import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea
 import { boardsApi, columnsApi, cardsApi, aiApi, Board, Column, Card } from '../api/endpoints'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { LoadingSpinner } from '../components/LoadingSpinner'
+import { SearchBar } from '../components/SearchBar'
 
 interface ChatMsg {
   role: 'user' | 'assistant';
@@ -27,7 +28,9 @@ export function BoardView() {
   const [loading, setLoading] = useState(true);
   const [deleteColId, setDeleteColId] = useState<number | null>(null);
   const [deleteCardId, setDeleteCardId] = useState<{ colId: number; cardId: number } | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const cardInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -51,6 +54,20 @@ export function BoardView() {
   }, [boardId]);
 
   useEffect(() => { loadBoard() }, [loadBoard]);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'n' && !e.ctrlKey && !e.metaKey && columns.length > 0) {
+        const target = e.target as HTMLElement;
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
+        e.preventDefault();
+        const firstCol = columns[0];
+        cardInputRefs.current[firstCol.id]?.focus();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [columns]);
 
   const createColumn = async () => {
     if (!newColTitle.trim()) return;
@@ -176,12 +193,13 @@ export function BoardView() {
       {board?.description && <p style={{ margin: '0 0 12px 8px', fontSize: 13, color: '#666' }}>{board.description}</p>}
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        <SearchBar onSearch={setSearchQuery} />
         <input
           placeholder="New column title"
           value={newColTitle}
           onChange={e => setNewColTitle(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && createColumn()}
-          style={{ flex: 1, padding: '8px 12px', border: '1px solid #ddd', borderRadius: 4, fontSize: 14 }}
+          style={{ width: 200, padding: '8px 12px', border: '1px solid #ddd', borderRadius: 4, fontSize: 14 }}
         />
         <button onClick={createColumn} style={smallBtn}>+ Add Column</button>
       </div>
@@ -257,7 +275,9 @@ export function BoardView() {
                         <Droppable droppableId={String(col.id)} type="card">
                           {(provided) => (
                             <div ref={provided.innerRef} {...provided.droppableProps} style={{ flex: 1, minHeight: 40 }}>
-                              {(cards[col.id] || []).map((card, idx) => (
+                              {(cards[col.id] || [])
+                                .filter(c => !searchQuery || c.title.toLowerCase().includes(searchQuery.toLowerCase()))
+                                .map((card, idx) => (
                                 <Draggable key={card.id} draggableId={`card-${card.id}`} index={idx}>
                                   {(provided) => (
                                     <div
@@ -295,6 +315,7 @@ export function BoardView() {
 
                         <div style={{ padding: '4px 8px' }}>
                           <input
+                            ref={el => { cardInputRefs.current[col.id] = el; }}
                             placeholder="+ Add card"
                             value={newCardTitle[col.id] || ''}
                             onChange={e => setNewCardTitle(prev => ({ ...prev, [col.id]: e.target.value }))}
