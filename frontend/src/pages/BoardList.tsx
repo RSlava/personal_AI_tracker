@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { boardsApi, Board } from '../api/endpoints'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { LoadingSpinner } from '../components/LoadingSpinner'
 
 export function BoardList() {
   const [boards, setBoards] = useState<Board[]>([]);
   const [title, setTitle] = useState('');
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [deleteId, setDeleteId] = useState<number | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
-    boardsApi.list().then(res => setBoards(res.data)).catch(() => setError('Failed to load boards'));
+    boardsApi.list().then(res => { setBoards(res.data); setLoading(false); }).catch(() => { setError('Failed to load boards'); setLoading(false); });
   }, []);
 
   const createBoard = async () => {
@@ -28,7 +32,10 @@ export function BoardList() {
     e.stopPropagation();
     await boardsApi.delete(id);
     setBoards(prev => prev.filter(b => b.id !== id));
+    setDeleteId(null);
   };
+
+  if (loading) return <LoadingSpinner message="Loading boards..." />;
 
   return (
     <div style={{ padding: 24, maxWidth: 800, margin: '0 auto' }}>
@@ -61,12 +68,24 @@ export function BoardList() {
             justifyContent: 'space-between',
             alignItems: 'center',
             border: '1px solid var(--border-light)',
+            color: 'var(--text)',
           }}
         >
-          <span style={{ fontSize: 16 }}>{board.title}</span>
-          <button onClick={e => deleteBoard(board.id, e)} style={{ ...smallBtn, color: 'var(--danger)' }}>Delete</button>
+          <div>
+            <span style={{ fontSize: 16 }}>{board.title}</span>
+            {board.description && <p style={{ margin: '4px 0 0', fontSize: 12, color: '#888' }}>{board.description}</p>}
+          </div>
+          <button onClick={e => { e.stopPropagation(); setDeleteId(board.id); }} style={{ ...smallBtn, color: 'var(--danger)' }}>Delete</button>
         </div>
       ))}
+
+      <ConfirmDialog
+        open={deleteId !== null}
+        title="Delete Board"
+        message="Are you sure you want to delete this board? All columns and cards will be permanently removed."
+        onConfirm={() => deleteId && deleteBoard(deleteId, {} as React.MouseEvent)}
+        onCancel={() => setDeleteId(null)}
+      />
     </div>
   );
 }

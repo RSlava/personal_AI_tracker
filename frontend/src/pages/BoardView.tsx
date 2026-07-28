@@ -2,35 +2,47 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd'
 import { boardsApi, columnsApi, cardsApi, aiApi, Board, Column, Card } from '../api/endpoints'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { LoadingSpinner } from '../components/LoadingSpinner'
+import { SearchBar } from '../components/SearchBar'
 
 interface ChatMsg {
   role: 'user' | 'assistant';
   content: string;
+  actions?: { action_type: string; description: string; result: string }[];
 }
 
 export function BoardView() {
   const { id } = useParams<{ id: string }>();
   const boardId = Number(id);
   const [board, setBoard] = useState<Board | null>(null);
+  const [boardTitle, setBoardTitle] = useState('');
   const [columns, setColumns] = useState<Column[]>([]);
   const [cards, setCards] = useState<Record<number, Card[]>>({});
   const [newColTitle, setNewColTitle] = useState('');
   const [newCardTitle, setNewCardTitle] = useState<Record<number, string>>({});
-  const [editingCard, setEditingCard] = useState<{ id: number; title: string; description: string } | null>(null);
+  const [editingCard, setEditingCard] = useState<{ id: number; title: string; description: string; due_date: string | null; columnId: number } | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [chatHistory, setChatHistory] = useState<ChatMsg[]>([]);
   const [aiConfig, setAiConfig] = useState({ api_base: 'https://api.openai.com/v1', api_key: '', model: 'gpt-4o-mini' });
   const [aiLoading, setAiLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [deleteColId, setDeleteColId] = useState<number | null>(null);
+  const [deleteCardId, setDeleteCardId] = useState<{ colId: number; cardId: number } | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const cardInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatHistory]);
 
   const loadBoard = useCallback(async () => {
+    setLoading(true);
     const boardRes = await boardsApi.get(boardId);
     setBoard(boardRes.data);
+    setBoardTitle(boardRes.data.title);
     const colsRes = await columnsApi.list(boardId);
     const cols = colsRes.data;
     setColumns(cols);
@@ -41,9 +53,24 @@ export function BoardView() {
       cardsMap[col.id] = cardsRes.data;
     }));
     setCards(cardsMap);
+    setLoading(false);
   }, [boardId]);
 
   useEffect(() => { loadBoard() }, [loadBoard]);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'n' && !e.ctrlKey && !e.metaKey && columns.length > 0) {
+        const target = e.target as HTMLElement;
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
+        e.preventDefault();
+        const firstCol = columns[0];
+        cardInputRefs.current[firstCol.id]?.focus();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [columns]);
 
   const createColumn = async () => {
     if (!newColTitle.trim()) return;
@@ -53,10 +80,19 @@ export function BoardView() {
     setNewColTitle('');
   };
 
-  const deleteColumn = async (colId: number) => {
-    await columnsApi.delete(boardId, colId);
-    setColumns(prev => prev.filter(c => c.id !== colId));
-    setCards(prev => { const c = { ...prev }; delete c[colId]; return c; });
+  const confirmDeleteColumn = async () => {
+    if (deleteColId === null) return;
+    await columnsApi.delete(boardId, deleteColId);
+    setColumns(prev => prev.filter(c => c.id !== deleteColId));
+    setCards(prev => { const c = { ...prev }; delete c[deleteColId]; return c; });
+    setDeleteColId(null);
+  };
+
+  const confirmDeleteCard = async () => {
+    if (!deleteCardId) return;
+    await cardsApi.delete(boardId, deleteCardId.colId, deleteCardId.cardId);
+    setCards(prev => ({ ...prev, [deleteCardId.colId]: prev[deleteCardId.colId].filter(c => c.id !== deleteCardId.cardId) }));
+    setDeleteCardId(null);
   };
 
   const createCard = async (colId: number) => {
@@ -65,11 +101,6 @@ export function BoardView() {
     const res = await cardsApi.create(boardId, colId, { title });
     setCards(prev => ({ ...prev, [colId]: [...(prev[colId] || []), res.data] }));
     setNewCardTitle(prev => ({ ...prev, [colId]: '' }));
-  };
-
-  const deleteCard = async (colId: number, cardId: number) => {
-    await cardsApi.delete(boardId, colId, cardId);
-    setCards(prev => ({ ...prev, [colId]: prev[colId].filter(c => c.id !== cardId) }));
   };
 
   const updateColumnTitle = async (colId: number, title: string) => {
@@ -118,7 +149,7 @@ export function BoardView() {
       moved.column_id = dstColId;
       dstCards.splice(destination.index, 0, moved);
       setCards(prev => ({ ...prev, [srcColId]: srcCards, [dstColId]: dstCards }));
-      await cardsApi.update(boardId, srcColId, Number(draggableId), { column_id: dstColId, position: destination.index });
+      await cardsApi.update(boardId, srcColId, moved.id, { column_id: dstColId, position: destination.index });
       await Promise.all(dstCards.map((card, i) =>
         cardsApi.update(boardId, dstColId, card.id, { position: i })
       ));
@@ -138,30 +169,36 @@ export function BoardView() {
     setAiLoading(true);
     try {
       const res = await aiApi.suggest(boardId, { ...aiConfig, prompt: userMsg.content });
-      const reply: ChatMsg = { role: 'assistant', content: res.data.reply };
+      const reply: ChatMsg = { role: 'assistant', content: res.data.reply, actions: res.data.actions };
       setChatHistory(prev => [...prev, reply]);
+      if (res.data.actions?.length) loadBoard();
     } catch (err: any) {
       setChatHistory(prev => [...prev, { role: 'assistant', content: 'Error: ' + (err.response?.data?.detail || err.message) }]);
     }
     setAiLoading(false);
   };
 
+  if (loading) return <LoadingSpinner message="Loading board..." />;
+
   return (
     <div style={{ padding: 16 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <input
-            defaultValue={board?.title}
-            onBlur={e => board && boardsApi.update(boardId, { title: e.target.value })}
+            value={boardTitle}
+            onChange={e => setBoardTitle(e.target.value)}
+            onBlur={e => board && e.target.value !== board.title && boardsApi.update(boardId, { title: e.target.value })}
             style={{ fontSize: 20, fontWeight: 500, border: 'none', background: 'transparent', outline: 'none', padding: '4px 8px', color: 'var(--text)' }}
           />
         </div>
-        <button onClick={() => setAiOpen(!aiOpen)} style={smallBtn}>
+        <button onClick={() => setAiOpen(!aiOpen)} style={{ ...smallBtn, background: 'var(--primary)', color: 'var(--primary-text)' }}>
           {aiOpen ? 'Close AI' : 'AI Assistant'}
         </button>
       </div>
+      {board?.description && <p style={{ margin: '0 0 12px 8px', fontSize: 13, color: 'var(--text-muted)' }}>{board.description}</p>}
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        <SearchBar onSearch={setSearchQuery} />
         <input
           placeholder="New column title"
           value={newColTitle}
@@ -176,7 +213,7 @@ export function BoardView() {
         {aiOpen && (
           <div style={{ width: 340, marginRight: 16, background: 'var(--bg-card)', borderRadius: 6, border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', alignSelf: 'stretch', maxHeight: '80vh' }}>
             <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-light)' }}>
-              <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 500 }}>AI Chat</h3>
+              <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 500, color: 'var(--text)' }}>AI Chat</h3>
               <input placeholder="API Base URL" value={aiConfig.api_base} onChange={e => setAiConfig(p => ({ ...p, api_base: e.target.value }))} style={{ ...aiInput, marginBottom: 4, fontSize: 12 }} />
               <input placeholder="API Key" value={aiConfig.api_key} onChange={e => setAiConfig(p => ({ ...p, api_key: e.target.value }))} style={{ ...aiInput, marginBottom: 4, fontSize: 12 }} />
               <input placeholder="Model (e.g. gpt-4o-mini)" value={aiConfig.model} onChange={e => setAiConfig(p => ({ ...p, model: e.target.value }))} style={{ ...aiInput, fontSize: 12 }} />
@@ -186,7 +223,18 @@ export function BoardView() {
               {chatHistory.map((msg, i) => (
                 <div key={i} style={{ alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%' }}>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 2 }}>{msg.role === 'user' ? 'You' : 'AI'}</div>
-                  <div style={{ background: msg.role === 'user' ? 'var(--primary)' : 'var(--bg-ai-message)', color: msg.role === 'user' ? 'var(--primary-text)' : 'var(--text)', borderRadius: 10, padding: '8px 12px', fontSize: 13, whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>{msg.content}</div>
+                  <div style={{ background: msg.role === 'user' ? 'var(--primary)' : 'var(--bg-ai-message)', color: msg.role === 'user' ? 'var(--primary-text)' : 'var(--text)', borderRadius: 10, padding: '8px 12px', fontSize: 13, whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>
+                    {msg.content}
+                    {msg.actions && msg.actions.length > 0 && (
+                      <div style={{ marginTop: 8, borderTop: '1px solid rgba(0,0,0,0.1)', paddingTop: 6 }}>
+                        {msg.actions.map((a, j) => (
+                          <div key={j} style={{ fontSize: 12, color: a.result === 'success' ? '#2e7d32' : '#e53935', marginBottom: 2 }}>
+                            {a.result === 'success' ? '✓' : '✗'} {a.description}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))}
               {aiLoading && (
@@ -237,34 +285,41 @@ export function BoardView() {
                             onBlur={e => updateColumnTitle(col.id, e.target.value)}
                             style={{ fontWeight: 600, fontSize: 14, border: 'none', background: 'transparent', outline: 'none', padding: 0, width: '70%', color: 'var(--text)' }}
                           />
-                          <button onClick={() => deleteColumn(col.id)} style={{ ...iconBtn, color: 'var(--danger)' }}>×</button>
+                          <button onClick={e => { e.stopPropagation(); setDeleteColId(col.id); }} style={{ ...iconBtn, color: '#e53935' }}>×</button>
                         </div>
 
                         <Droppable droppableId={String(col.id)} type="card">
                           {(provided) => (
                             <div ref={provided.innerRef} {...provided.droppableProps} style={{ flex: 1, minHeight: 40 }}>
-                              {(cards[col.id] || []).map((card, idx) => (
+                              {(cards[col.id] || [])
+                                .filter(c => !searchQuery || c.title.toLowerCase().includes(searchQuery.toLowerCase()))
+                                .map((card, idx) => (
                                 <Draggable key={card.id} draggableId={`card-${card.id}`} index={idx}>
                                   {(provided) => (
                                     <div
                                       ref={provided.innerRef}
                                       {...provided.draggableProps}
                                       {...provided.dragHandleProps}
-                                      onClick={() => setEditingCard({ id: card.id, title: card.title, description: card.description })}
-                                      style={{
-                                        ...provided.draggableProps.style,
-                                        background: 'var(--bg-card)',
-                                        borderRadius: 4,
-                                        padding: '10px 12px',
-                                        marginBottom: 6,
-                                        boxShadow: 'var(--shadow-card)',
-                                        cursor: 'pointer',
-                                        fontSize: 14,
-                                      }}
+                                      onClick={() => setEditingCard({ id: card.id, title: card.title, description: card.description, due_date: card.due_date || null, columnId: col.id })}
+                                        style={{
+                                          ...provided.draggableProps.style,
+                                          background: 'var(--bg-card)',
+                                          borderRadius: 4,
+                                          padding: '10px 12px',
+                                          marginBottom: 6,
+                                          boxShadow: 'var(--shadow-card)',
+                                          cursor: 'pointer',
+                                          fontSize: 14,
+                                          color: 'var(--text)',
+                                          borderLeft: card.due_date && new Date(card.due_date) < new Date() ? '3px solid var(--danger)' : '3px solid transparent',
+                                        }}
                                     >
                                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                                        <span>{card.title}</span>
-                                        <button onClick={e => { e.stopPropagation(); deleteCard(col.id, card.id); }} style={{ ...iconBtn, color: 'var(--text-muted-2)', fontSize: 16 }}>×</button>
+                                        <div>
+                                          <span>{card.title}</span>
+                                          {card.due_date && <div style={{ fontSize: 11, color: new Date(card.due_date) < new Date() ? 'var(--danger)' : 'var(--text-muted)', marginTop: 4 }}>{new Date(card.due_date).toLocaleDateString()}</div>}
+                                        </div>
+                                        <button onClick={e => { e.stopPropagation(); setDeleteCardId({ colId: col.id, cardId: card.id }); }} style={{ ...iconBtn, color: '#999', fontSize: 16 }}>×</button>
                                       </div>
                                     </div>
                                   )}
@@ -277,6 +332,7 @@ export function BoardView() {
 
                         <div style={{ padding: '4px 8px' }}>
                           <input
+                            ref={el => { cardInputRefs.current[col.id] = el; }}
                             placeholder="+ Add card"
                             value={newCardTitle[col.id] || ''}
                             onChange={e => setNewCardTitle(prev => ({ ...prev, [col.id]: e.target.value }))}
@@ -295,9 +351,24 @@ export function BoardView() {
         </DragDropContext>
       </div>
 
+      <ConfirmDialog
+        open={deleteColId !== null}
+        title="Delete Column"
+        message="Are you sure you want to delete this column? All cards in it will be permanently removed."
+        onConfirm={confirmDeleteColumn}
+        onCancel={() => setDeleteColId(null)}
+      />
+      <ConfirmDialog
+        open={deleteCardId !== null}
+        title="Delete Card"
+        message="Are you sure you want to delete this card?"
+        onConfirm={confirmDeleteCard}
+        onCancel={() => setDeleteCardId(null)}
+      />
+
       {editingCard && (
         <div style={{ position: 'fixed', inset: 0, background: 'var(--bg-modal-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }} onClick={() => setEditingCard(null)}>
-          <div style={{ background: 'var(--bg-card)', borderRadius: 8, padding: 24, width: 400, maxWidth: '90%' }} onClick={e => e.stopPropagation()}>
+          <div style={{ background: 'var(--bg-card)', borderRadius: 8, padding: 24, width: 400, maxWidth: '90%', color: 'var(--text)' }} onClick={e => e.stopPropagation()}>
             <input
               value={editingCard.title}
               onChange={e => setEditingCard(p => p ? { ...p, title: e.target.value } : null)}
@@ -310,16 +381,21 @@ export function BoardView() {
               placeholder="Description"
               style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border)', borderRadius: 4, fontSize: 14, resize: 'vertical', marginBottom: 12, boxSizing: 'border-box', background: 'var(--bg-input)', color: 'var(--text)' }}
             />
+            <input
+              type="date"
+              value={editingCard.due_date ? editingCard.due_date.slice(0, 10) : ''}
+              onChange={e => setEditingCard(p => p ? { ...p, due_date: e.target.value ? new Date(e.target.value).toISOString() : null } : null)}
+              style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border)', borderRadius: 4, fontSize: 14, marginBottom: 12, boxSizing: 'border-box', background: 'var(--bg-input)', color: 'var(--text)' }}
+            />
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button onClick={() => setEditingCard(null)} style={{ ...smallBtn, background: 'var(--bg-cancel)', color: 'var(--text)' }}>Cancel</button>
+              <button onClick={() => setEditingCard(null)} style={{ padding: '8px 16px', border: 'none', borderRadius: 4, background: 'var(--bg-cancel)', color: 'var(--text)', cursor: 'pointer', fontSize: 13 }}>Cancel</button>
               <button onClick={async () => {
                 if (!editingCard) return;
-                const colId = Object.entries(cards).find(([, list]) => list.some(c => c.id === editingCard.id))?.[0];
-                if (colId) {
-                  await updateCard(Number(colId), editingCard.id, { title: editingCard.title, description: editingCard.description });
-                }
+                const updateData: any = { title: editingCard.title, description: editingCard.description };
+                if (editingCard.due_date !== undefined) updateData.due_date = editingCard.due_date;
+                await updateCard(editingCard.columnId, editingCard.id, updateData);
                 setEditingCard(null);
-              }} style={smallBtn}>Save</button>
+              }} style={{ ...smallBtn, background: 'var(--primary)', color: 'var(--primary-text)' }}>Save</button>
             </div>
           </div>
         </div>

@@ -3,6 +3,8 @@ import api from './client';
 export interface Board {
   id: number;
   title: string;
+  description: string;
+  owner_id: number;
   created_at: string;
   updated_at: string;
 }
@@ -20,10 +22,31 @@ export interface Card {
   column_id: number;
   title: string;
   description: string;
+  due_date: string | null;
   position: number;
   created_at: string;
   updated_at: string;
 }
+
+export interface UserOut {
+  id: number;
+  username: string;
+  email: string;
+  created_at: string;
+}
+
+export interface TokenOut {
+  access_token: string;
+  token_type: string;
+}
+
+export const authApi = {
+  register: (data: { username: string; email: string; password: string }) =>
+    api.post<UserOut>('/auth/register', data),
+  login: (data: { username: string; password: string }) =>
+    api.post<TokenOut>('/auth/login', data),
+  me: () => api.get<UserOut>('/auth/me'),
+};
 
 export const boardsApi = {
   list: () => api.get<Board[]>('/boards'),
@@ -54,7 +77,13 @@ export const cardsApi = {
     api.delete(`/boards/${boardId}/columns/${columnId}/cards/${cardId}`),
 };
 
+export interface AIActionOut {
+  action_type: string;
+  description: string;
+  result: string;
+}
+
 export const aiApi = {
   suggest: (boardId: number, data: { prompt: string; api_base: string; api_key: string; model: string }) =>
-    api.post<{ reply: string }>(`/boards/${boardId}/ai/suggest`, data),
+    api.post<{ reply: string; actions: AIActionOut[] }>(`/boards/${boardId}/ai/suggest`, data),
 };
